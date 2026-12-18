@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: freefall
+  labels:
+    app: freefall
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: freefall
+  template:
+    metadata:
+      labels:
+        app: freefall
+    spec:
+      containers:
+        - name: freefall
+          image: us-central1-docker.pkg.dev/project-ebcfbebf-b0f9-4a1a-b31/freefall/freefall:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: FREEFALL_PROVIDER
+              value: "openai-compatible:claude-all"
+            - name: FREEFALL_DECIDER
+              value: "local"
+            - name: FREEFALL_OPENAI_COMPATIBLE_BASE_URL
+              value: "https://router.sovrascale.com/v1"
+            - name: OPENAI_COMPATIBLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: freefall-secrets
+                  key: OPENAI_COMPATIBLE_API_KEY
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: freefall
+spec:
+  type: LoadBalancer
+  selector:
+    app: freefall
+  ports:
+    - name: http-ws
+      port: 80
+      targetPort: 8080
